@@ -1,0 +1,7 @@
+{
+  "name": "Local Farmer Market Information System",
+  "description": "Connect local farmers directly with customers, featuring AI crop verification, direct contact, delivery options, and secure management.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
