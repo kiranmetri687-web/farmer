@@ -19,11 +19,7 @@ async function buildApp(): Promise<express.Express> {
   const rawServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '').trim();
   const hasValidServiceKey = Boolean(rawServiceKey && rawServiceKey !== supabaseAnonKey);
 
-  const dbMode = hasValidServiceKey
-    ? 'supabase'
-    : process.env.VERCEL
-      ? 'unconfigured'
-      : 'sqlite';
+  const dbMode = hasValidServiceKey ? 'supabase' : 'sqlite';
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -42,13 +38,6 @@ async function buildApp(): Promise<express.Express> {
         supabaseAnonKey,
       })
     );
-  } else if (process.env.VERCEL) {
-    app.use('/api', (_req, res) => {
-      res.status(503).json({
-        error:
-          'Server database configuration missing. Please add SUPABASE_SERVICE_ROLE_KEY (and SUPABASE_URL) in Vercel Project Settings -> Environment Variables and redeploy.',
-      });
-    });
   } else {
     const { createSqliteRouter } = await import('./sqliteRoutes');
     app.use('/api', createSqliteRouter());
