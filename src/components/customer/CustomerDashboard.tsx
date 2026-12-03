@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Product, Enquiry, Review } from '../../types';
+import { safeJson } from '../../lib/api';
 import { Search, Filter, Star, ShoppingBag, MapPin, Truck, Store, AlertTriangle, CheckCircle, X, ShieldCheck } from 'lucide-react';
 
 interface CustomerDashboardProps {
@@ -67,7 +68,8 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
       params.append('sortBy', sortBy);
 
       const res = await fetch(`/api/products?${params.toString()}`, { credentials: 'include' });
-      const data = await res.json();
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch products');
       setProducts(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to fetch products:', err);
@@ -80,7 +82,8 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
     if (!currentUser) return;
     try {
       const res = await fetch(`/api/enquiries/customer/${currentUser.id}`, { credentials: 'include' });
-      const data = await res.json();
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch enquiries');
       setMyEnquiries(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to fetch enquiries:', err);
@@ -106,7 +109,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ customer_id: currentUser.id }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await safeJson(res);
       if (!res.ok) {
         throw new Error(data.error || 'Failed to cancel order.');
       }
@@ -146,7 +149,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ customer_id: currentUser.id }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await safeJson(res);
       if (!res.ok) {
         throw new Error(data.error || 'Failed to remove order from history.');
       }
@@ -182,7 +185,8 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
     setEnquiryError(null);
     try {
       const res = await fetch(`/api/farmers/${p.farmer_id}`, { credentials: 'include' });
-      const data = await res.json();
+      const data = await safeJson(res);
+      if (!res.ok) throw new Error(data.error || 'Failed to fetch farmer details');
       setFarmerDetails(data);
     } catch (err) {
       console.error('Failed to fetch farmer details:', err);
@@ -226,7 +230,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
           message: enquiryMessage,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to place order');
       setEnquirySuccess(data.message);
       setSelectedProduct((prev) =>
@@ -259,7 +263,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
           details: reportDetails,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to submit report');
       setFeedback({ type: 'success', message: 'Product reported successfully. Administrator will investigate.' });
       setReportingProduct(null);
@@ -286,7 +290,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ currentUse
           is_verified_purchase: 1,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to submit review');
       setFeedback({ type: 'success', message: 'Review submitted successfully!' });
       setReviewFarmerId(null);

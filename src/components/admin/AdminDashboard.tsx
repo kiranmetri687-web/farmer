@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Report, Review } from '../../types';
+import { safeJson } from '../../lib/api';
 import { ShieldCheck, Users, Package, AlertTriangle, CheckCircle, XCircle, Trash2, Ban, Eye, Star } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -15,14 +16,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'users' | 'reports' | 'reviews'>('users');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [pendingUserAction, setPendingUserAction] = useState<{ id: number; status: 'active' | 'suspended'; name: string } | null>(null);
+  const [pendingDeleteReviewId, setPendingDeleteReviewId] = useState<number | null>(null);
+
+  const adminHeaders = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+    'x-user-id': String(currentUser.id),
+  };
 
   const fetchAdminData = async () => {
     try {
-      const res = await fetch('/api/admin/dashboard');
-      const json = await res.json();
+      const res = await fetch('/api/admin/dashboard', {
+        credentials: 'include',
+        headers: { 'x-user-id': String(currentUser.id) },
+      });
+      const json = await safeJson(res);
+      if (!res.ok) throw new Error(json.error || 'Failed to fetch admin dashboard');
       setData(json);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to fetch admin dashboard:', err);
+      setFeedback({ type: 'error', message: err.message || 'Failed to load administrator dashboard.' });
     } finally {
       setLoading(false);
     }
@@ -30,51 +45,81 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
 
   useEffect(() => {
     fetchAdminData();
-  }, []);
+  }, [currentUser.id]);
 
-  const handleUserStatus = async (id: number, status: 'active' | 'suspended') => {
-    if (window.confirm(`Are you sure you want to ${status} this user account?`)) {
-      try {
-        await fetch(`/api/admin/users/${id}/status`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status }),
-        });
-        fetchAdminData();
-      } catch (err) {
-        console.error('Failed to update user status:', err);
-      }
+  const confirmUserStatus = async () => {
+    if (!pendingUserAction) return;
+    try {
+      const res = await fetch(`/api/admin/users/${pendingUserAction.id}/status`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: adminHeaders,
+        body: JSON.stringify({ status: pendingUserAction.status }),
+      });
+      const json = await safeJson(res);
+      if (!res.ok) throw new Error(json.error || 'Failed to update user status');
+      setFeedback({ type: 'success', message: json.message || 'User status updated.' });
+      setPendingUserAction(null);
+      fetchAdminData();
+    } catch (err: any) {
+      console.error('Failed to update user status:', err);
+      setFeedback({ type: 'error', message: err.message || 'Failed to update user status.' });
+      setPendingUserAction(null);
     }
   };
 
   const handleReportStatus = async (id: number, status: 'Resolved' | 'Dismissed') => {
     try {
-      await fetch(`/api/admin/reports/${id}`, {
+      const res = await fetch(`/api/admin/reports/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: adminHeaders,
         body: JSON.stringify({ status }),
       });
+      const json = await safeJson(res);
+      if (!res.ok) throw new Error(json.error || 'Failed to update report');
+      setFeedback({ type: 'success', message: json.message || 'Report updated.' });
       fetchAdminData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update report:', err);
+      setFeedback({ type: 'error', message: err.message || 'Failed to update report.' });
     }
   };
 
-  const handleDeleteReview = async (id: number) => {
-    if (window.confirm('Delete this review?')) {
-      try {
-        await fetch(`/api/admin/reviews/${id}`, { method: 'DELETE' });
-        fetchAdminData();
-      } catch (err) {
-        console.error('Failed to delete review:', err);
-      }
+  const confirmDeleteReview = async () => {
+    if (pendingDeleteReviewId === null) return;
+    try {
+      const res = await fetch(`/api/admin/reviews/${pendingDeleteReviewId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: adminHeaders,
+      });
+      const json = await safeJson(res);
+      if (!res.ok) throw new Error(json.error || 'Failed to delete review');
+      setFeedback({ type: 'success', message: json.message || 'Review deleted.' });
+      setPendingDeleteReviewId(null);
+      fetchAdminData();
+    } catch (err: any) {
+      console.error('Failed to delete review:', err);
+      setFeedback({ type: 'error', message: err.message || 'Failed to delete review.' });
+      setPendingDeleteReviewId(null);
     }
   };
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12">
+        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-6 text-rose-800 text-sm font-semibold">
+          {feedback?.message || 'Unable to load administrator dashboard.'}
+        </div>
       </div>
     );
   }
@@ -95,6 +140,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
           </p>
         </div>
       </div>
+
+      {feedback && (
+        <div className={`rounded-2xl px-5 py-4 border flex items-center justify-between gap-4 shadow-sm ${
+          feedback.type === 'success'
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            : 'bg-rose-50 border-rose-200 text-rose-900'
+        }`}>
+          <span className="text-sm font-semibold">{feedback.message}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="text-xs font-bold opacity-70 hover:opacity-100">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -172,14 +230,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                     <td className="p-4 text-right">
                       {u.status === 'active' ? (
                         <button
-                          onClick={() => handleUserStatus(u.id, 'suspended')}
+                          onClick={() => setPendingUserAction({ id: u.id, status: 'suspended', name: u.full_name })}
                           className="rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition"
                         >
                           Suspend Account
                         </button>
                       ) : (
                         <button
-                          onClick={() => handleUserStatus(u.id, 'active')}
+                          onClick={() => setPendingUserAction({ id: u.id, status: 'active', name: u.full_name })}
                           className="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition"
                         >
                           Activate Account
@@ -266,7 +324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                   <p className="text-sm text-slate-600">"{r.comment}"</p>
                 </div>
                 <button
-                  onClick={() => handleDeleteReview(r.id)}
+                  onClick={() => setPendingDeleteReviewId(r.id)}
                   className="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-rose-600 hover:bg-rose-100 transition"
                   title="Delete Review"
                 >
@@ -274,6 +332,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser }) =
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {pendingUserAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">
+              {pendingUserAction.status === 'suspended' ? 'Suspend User Account?' : 'Activate User Account?'}
+            </h3>
+            <p className="text-sm text-slate-600">
+              Are you sure you want to set <span className="font-bold text-slate-900">{pendingUserAction.name}</span> to {pendingUserAction.status}?
+            </p>
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingUserAction(null)}
+                className="flex-1 rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmUserStatus}
+                className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingDeleteReviewId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">Delete Review?</h3>
+            <p className="text-sm text-slate-600">Are you sure you want to permanently remove this customer review?</p>
+            <div className="flex space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteReviewId(null)}
+                className="flex-1 rounded-xl border border-slate-300 py-2.5 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteReview}
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white hover:bg-rose-700"
+              >
+                Delete Review
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Product, DeliverySettings, Enquiry, Review, Report } from '../../types';
+import { safeJson } from '../../lib/api';
 import { CameraCaptureModal } from '../CameraCaptureModal';
 import { Plus, Trash2, Edit3, Tag, DollarSign, Package, Star, MessageSquare, AlertTriangle, Truck, CheckCircle2, XCircle, Clock } from 'lucide-react';
 
@@ -70,7 +71,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
   const fetchDashboard = async () => {
     try {
       const res = await fetch(`/api/farmer/${currentUser.id}/dashboard`, { credentials: 'include' });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to load dashboard');
       setDashboardData(data);
       if (data.delivery) {
@@ -161,7 +162,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
             headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: JSON.stringify(payload),
           });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to save product.');
 
       setIsModalOpen(false);
@@ -188,7 +189,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ farmer_id: currentUser.id }),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await safeJson(res);
       if (!res.ok) {
         throw new Error(data.error || 'Failed to delete product. Please try again.');
       }
@@ -240,7 +241,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
           expiry_date: discExpiry,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to apply discount');
       setDiscountModalProduct(null);
       showFeedback('success', data.message || 'Discount applied successfully.');
@@ -259,7 +260,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ farmer_id: currentUser.id }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to remove discount');
       showFeedback('success', data.message || 'Discount removed.');
       fetchDashboard();
@@ -285,7 +286,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
           instructions,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to update delivery settings');
       showFeedback('success', 'Delivery settings updated successfully!');
       fetchDashboard();
@@ -317,7 +318,7 @@ export const FarmerDashboard: React.FC<FarmerDashboardProps> = ({ currentUser })
           estimated_days: estDeliveryDays ? Number(estDeliveryDays) : null,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to update order status.');
       setSelectedEnquiry(null);
       showFeedback('success', data.message || 'Order status updated successfully.');

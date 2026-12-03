@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { User, UserRole } from '../types';
+import { safeJson } from '../lib/api';
 import { Sprout, Users, ShieldCheck, X, Lock, Mail, Phone, MapPin, KeyRound, AlertCircle } from 'lucide-react';
 
 interface AuthModalProps {
@@ -45,14 +46,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ email, password, role: role === 'admin' ? 'admin' : undefined }),
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          role: role === 'admin' ? 'admin' : undefined,
+        }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Login failed');
       onLoginSuccess(data.user);
       onClose();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Login failed');
     } finally {
       setLoading(false);
     }
@@ -60,6 +65,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -68,24 +77,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
-          email,
+          email: email.trim(),
           password,
           role: registerType,
-          full_name: fullName,
-          mobile_number: mobileNumber,
-          village_town: villageTown,
-          district,
+          full_name: fullName.trim(),
+          mobile_number: mobileNumber.trim(),
+          village_town: villageTown.trim(),
+          district: district.trim(),
           state,
-          pincode,
-          full_address: registerType === 'farmer' ? fullAddress : undefined,
+          pincode: pincode.trim(),
+          full_address: registerType === 'farmer' ? fullAddress.trim() : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Registration failed');
       onLoginSuccess(data.user);
       onClose();
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Registration failed');
     } finally {
       setLoading(false);
     }
@@ -98,17 +107,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ email: email.trim() }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to send password reset link');
       setSuccessMsg(data.message);
       setSimulatedNotice(data.simulatedEmailNotice);
       setResetTokenInput(data.resetToken);
       setResetStep('verify');
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to send password reset link');
     } finally {
       setLoading(false);
     }
@@ -116,22 +125,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters long.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, token: resetTokenInput, newPassword }),
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ email: email.trim(), token: resetTokenInput.trim(), newPassword }),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (!res.ok) throw new Error(data.error || 'Failed to reset password');
       setSuccessMsg(data.message);
       setMode('login');
       setResetStep('request');
       setSimulatedNotice(null);
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to reset password');
     } finally {
       setLoading(false);
     }
@@ -375,9 +388,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                   <input
                     type="password"
                     required
+                    minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Min. 6 characters"
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
@@ -509,9 +523,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                     <input
                       type="password"
                       required
+                      minLength={6}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="Min. 6 characters"
                       className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                     />
                   </div>

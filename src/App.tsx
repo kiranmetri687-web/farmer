@@ -10,6 +10,7 @@ import { AuthModal } from './components/AuthModal';
 import { FarmerDashboard } from './components/farmer/FarmerDashboard';
 import { CustomerDashboard } from './components/customer/CustomerDashboard';
 import { AdminDashboard } from './components/admin/AdminDashboard';
+import { safeJson } from './lib/api';
 import { Sprout } from 'lucide-react';
 
 export default function App() {
@@ -55,8 +56,9 @@ export default function App() {
     const restoreSession = async () => {
       try {
         const res = await fetch('/api/auth/session', { credentials: 'include' });
-        const data = await res.json();
+        const data = await safeJson(res);
         if (!active) return;
+        if (!res.ok) throw new Error(data.error || 'Failed to restore session');
         if (data.user) {
           setCurrentUser(data.user);
           const savedTab = sessionStorage.getItem('farmconnect_active_tab');
