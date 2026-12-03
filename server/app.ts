@@ -39,8 +39,12 @@ async function buildApp(): Promise<express.Express> {
       })
     );
   } else {
-    const { createSqliteRouter } = await import('./sqliteRoutes');
-    app.use('/api', createSqliteRouter());
+    app.use('/api', (_req, res) => {
+      res.status(503).json({
+        error:
+          'Server database configuration missing. Please add SUPABASE_SERVICE_ROLE_KEY (and SUPABASE_URL) in Vercel Project Settings -> Environment Variables and redeploy.',
+      });
+    });
   }
 
   // Always return JSON for unmatched /api/* routes (never HTML)
